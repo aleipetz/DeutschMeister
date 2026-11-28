@@ -93,7 +93,7 @@ function showToast(text) {
   ui.toast = text;
   render();
   clearTimeout(showToast.timer);
-  showToast.timer = setTimeout(() => { ui.toast = null; render(); }, 2600);
+  showToast.timer = setTimeout(() => { ui.toast = null; render(); }, 4000);
 }
 
 // MARK: - Rendering
@@ -466,7 +466,7 @@ function renderSettings(animate) {
   const voiceNote = !speech.isAvailable
     ? 'Speech isn\'t supported in this browser.'
     : speech.hasGermanVoice
-      ? 'A German voice is available on this device. ✅'
+      ? 'A German voice is available on this device. ✅ No sound? Turn off Silent Mode and turn the volume up.'
       : 'No German voice found. Download one in Settings → Accessibility → Spoken Content → Voices.';
   return `<div class="sheet-backdrop${animate ? ' enter' : ''}" data-action="close-settings"></div>
   <div class="sheet${animate ? ' enter' : ''}" role="dialog" aria-modal="true" aria-label="Settings">
@@ -696,6 +696,7 @@ async function boot() {
   });
   model.onChange(render);
   speech.onChange(() => document.body.classList.toggle('speaking', speech.isSpeaking));
+  speech.onStall(() => showToast('No sound? Turn off Silent Mode, turn the volume up, then tap 🔊 again.'));
 
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') model.refreshDay(); });
   navigator.storage?.persist?.().catch(() => {});
