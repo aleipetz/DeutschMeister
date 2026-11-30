@@ -546,6 +546,21 @@ button.form-row.destructive { color: var(--red); }
 .stepper { display: inline-flex; border-radius: 9px; overflow: hidden; background: var(--surface-alt); }
 .stepper button { width: 46px; height: 32px; border: 0; background: none; font-size: 20px; font-weight: 600; }
 .stepper button + button { border-left: 1px solid var(--border); }
+.form-row.diagnostics { display: block; font-size: 12px; }
+.diagnostics dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 4px 0 8px; }
+.diagnostics dt { color: var(--text-secondary); }
+.diagnostics dd { margin: 0; overflow-wrap: anywhere; }
+.diagnostics pre {
+  margin: 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--surface-alt);
+  font: 11px/1.4 ui-monospace, Menlo, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}
 .version { margin-top: 24px; text-align: center; font-size: 12px; color: var(--text-secondary); }
 
 /* MARK: Onboarding */

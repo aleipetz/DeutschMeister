@@ -24,6 +24,10 @@ export class SpeechService {
     this.isSpeaking = false;
     this.listeners = new Set();
     this.stallListeners = new Set();
+    this.logListeners = new Set();
+    /// Recent speech events, newest last, shown by the sound check in Settings.
+    this.log = [];
+    this.audioSession = audioSession;
     this.setTimer = setTimer;
     this.clearTimer = clearTimer;
     // Like the native app's .playback audio session: speech plays even with the iPhone's silent switch
@@ -40,6 +44,29 @@ export class SpeechService {
   onChange(fn) { this.listeners.add(fn); }
   /// Called when speech didn't start even after one retry.
   onStall(fn) { this.stallListeners.add(fn); }
+  /// Called after every logged speech event.
+  onLog(fn) { this.logListeners.add(fn); }
+
+  record(event) {
+    this.log.push(`${new Date().toISOString().slice(11, 19)} ${event}`);
+    if (this.log.length > 12) this.log.shift();
+    for (const fn of this.logListeners) fn(event);
+  }
+
+  /// What the sound check in Settings shows: API support, voices, audio session and recent events.
+  diagnostics() {
+    const voices = this.synth?.getVoices?.() ?? [];
+    const german = voices.filter((v) => /^de([-_]|$)/i.test(v.lang));
+    return {
+      speechAPI: this.isAvailable ? 'yes' : 'no',
+      voices: `${voices.length} total, ${german.length} German`,
+      germanVoices: german.map((v) => `${v.name} (${v.lang})`).join(', ') || 'none',
+      chosenVoice: this.voice ? `${this.voice.name} (${this.voice.lang})` : 'none (system default for de-DE)',
+      audioSession: this.audioSession ? this.audioSession.type : 'not supported',
+      synthState: this.synth ? `speaking=${this.synth.speaking} pending=${this.synth.pending} paused=${this.synth.paused}` : 'n/a',
+      log: this.log.slice(),
+    };
+  }
   setSpeaking(value) {
     if (this.isSpeaking === value) return;
     this.isSpeaking = value;
@@ -72,16 +99,19 @@ export class SpeechService {
     if (this.voice) u.voice = this.voice;
     u.rate = Math.min(Math.max(rate, 0.1), 2);
     let started = false;
-    u.onstart = () => { started = true; this.setSpeaking(true); };
-    u.onend = u.onerror = () => this.setSpeaking(false);
+    u.onstart = () => { started = true; this.record('started'); this.setSpeaking(true); };
+    u.onend = () => { this.record('ended'); this.setSpeaking(false); };
+    u.onerror = (e) => { this.record(`error: ${e?.error ?? 'unknown'}`); this.setSpeaking(false); };
     // Kept referenced until it ends: Safari can drop an utterance that gets garbage-collected.
     this.utterance = u;
+    this.record(`${mayRetry ? 'speak' : 'retry'} "${text.slice(0, 24)}" voice=${this.voice?.name ?? 'default'} rate=${Number(u.rate).toFixed(2)}`);
     this.synth.speak(u);
 
     // A stuck synthesizer never starts the utterance: reset it and try once more, then report it.
     this.startTimer = this.setTimer?.(() => {
       if (started || this.utterance !== u) return;
       this.synth.cancel();
+      this.record('did not start within 1.5 s');
       if (mayRetry) this.speakAttempt(text, rate, false);
       else for (const fn of this.stallListeners) fn();
     }, START_TIMEOUT_MS);
