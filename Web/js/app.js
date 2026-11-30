@@ -487,6 +487,13 @@ function renderSettings(animate) {
         </div>
         <div class="footer">${h(voiceNote)}</div>
       </div>
+      <div class="form-section"><div class="label">Sound check</div>
+        <div class="form-group">
+          <button class="form-row" data-action="sound-check">🩺 Run sound check</button>
+          <div class="form-row diagnostics" id="sound-diagnostics">${renderDiagnostics()}</div>
+        </div>
+        <div class="footer">If you hear nothing, take a screenshot of this box and send it to whoever maintains the app.</div>
+      </div>
       <div class="form-section"><div class="label">Backup your progress</div>
         <div class="form-group">
           <button class="form-row" data-action="export">⬇️ Export progress</button>
@@ -500,6 +507,19 @@ function renderSettings(animate) {
       <div class="version">${model.index.entries.length.toLocaleString('en')} words · works offline</div>
     </div>
   </div>`;
+}
+
+function renderDiagnostics() {
+  const d = speech.diagnostics();
+  const mode = isStandalone() ? 'home screen app' : 'browser tab';
+  const ios = navigator.userAgent.match(/OS (\d+)[_.](\d+)/);
+  const rows = [
+    ['Speech API', d.speechAPI], ['Voices', d.voices], ['German voices', d.germanVoices], ['Using', d.chosenVoice],
+    ['Audio session', d.audioSession], ['Synthesizer', d.synthState],
+    ['Running as', `${mode}${ios ? `, iOS ${ios[1]}.${ios[2]}` : ''}`],
+  ];
+  return `<dl>${rows.map(([k, v]) => `<dt>${h(k)}</dt><dd>${h(v)}</dd>`).join('')}</dl>
+    <pre>${h(d.log.join('\n') || 'No speech yet. Tap "Run sound check".')}</pre>`;
 }
 
 // MARK: Onboarding and celebration
@@ -568,6 +588,7 @@ const actions = {
   'quiz-done': () => { ui.quiz = { runner: null, summary: null }; },
   speak: (el) => model.speak(el.dataset.text),
   'test-voice': () => model.speak('Das ist ein Test. Ich lerne Deutsch.'),
+  'sound-check': () => model.speak('Hallo! Ich kann dich hören.'),
   'goal-step': (el) => model.update((s) => {
     s.profile.dailyGoalXP = Math.min(500, Math.max(10, s.profile.dailyGoalXP + Number(el.dataset.step)));
   }),
@@ -696,6 +717,11 @@ async function boot() {
   });
   model.onChange(render);
   speech.onChange(() => document.body.classList.toggle('speaking', speech.isSpeaking));
+  // Keep the sound check box live while Settings is open, without re-rendering the whole sheet.
+  speech.onLog(() => {
+    const box = document.getElementById('sound-diagnostics');
+    if (box) box.innerHTML = renderDiagnostics();
+  });
   speech.onStall(() => showToast('No sound? Turn off Silent Mode, turn the volume up, then tap 🔊 again.'));
 
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') model.refreshDay(); });

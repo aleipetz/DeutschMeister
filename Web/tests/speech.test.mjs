@@ -74,3 +74,16 @@ test('without speech support, speaking does nothing', () => {
   assert.equal(s.isAvailable, false);
   s.speak('Haus');
 });
+
+test('diagnostics report voices, audio session and recent events including errors', () => {
+  const synth = fakeSynth({ voices: [{ lang: 'de-DE', name: 'Anna' }, { lang: 'en-US', name: 'Sam' }] });
+  synth.speak = function (u) { this.spoken.push(u); u.onerror?.({ error: 'not-allowed' }); };
+  const s = new SpeechService(synth, Utterance, { audioSession: { type: 'auto' }, ...fakeTimers() });
+  s.speak('Hallo');
+  const d = s.diagnostics();
+  assert.equal(d.voices, '2 total, 1 German');
+  assert.equal(d.chosenVoice, 'Anna (de-DE)');
+  assert.equal(d.audioSession, 'playback');
+  assert.match(d.log[0], /speak "Hallo" voice=Anna/);
+  assert.match(d.log[1], /error: not-allowed/);
+});
